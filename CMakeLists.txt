@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 project(AsyncHttpProxy VERSION 1.0.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -31,13 +30,14 @@ target_include_directories(${PROJECT_NAME}_imp PUBLIC
     ${Boost_INCLUDE_DIRS}
 )
 target_link_libraries(${PROJECT_NAME}_imp PRIVATE ${Boost_LIBRARIES})
+target_compile_options(${PROJECT_NAME}_imp PRIVATE -std=c++26)
 
 # Создаём исполняемый таргет и линкуем к нему статическую библиотеку
 add_executable(${PROJECT_NAME}
   "${CMAKE_SOURCE_DIR}/src/main.cpp"
   "${CMAKE_SOURCE_DIR}/src/headers.cpp")
 target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_imp)
-
+target_compile_options(${PROJECT_NAME} PRIVATE -std=c++26)
 #
 # Тесты
 #
@@ -47,6 +47,7 @@ file(GLOB TEST_SRC_FILES "${CMAKE_SOURCE_DIR}/tests/*.cpp")
 
 add_executable(unit_tests "${TEST_SRC_FILES}")
 target_link_libraries(unit_tests PRIVATE ${PROJECT_NAME}_imp GTest::GTest GTest::Main)
+target_compile_options(unit_tests PRIVATE -std=c++26)
 
 # Включаем тестирование
 enable_testing()
