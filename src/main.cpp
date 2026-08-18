@@ -26,6 +26,7 @@ using boost::asio::async_connect;
 using boost::asio::detached;
 
 constexpr std::string_view delimiter = "\r\n\r\n";
+constexpr size_t chunk_size = 4096;
 
 awaitable<void> session(tcp::socket client_socket, io_context& io_service) {
     std::string client_id = "unknown";
@@ -78,12 +79,17 @@ awaitable<void> session(tcp::socket client_socket, io_context& io_service) {
             if (!content_length.has_value())
                 co_return;
 
-            std::string body(content_length.value(), '\0');
-            co_await async_read(server_socket, buffer(body), use_awaitable);
-            log(std::format("Received body from {}:{}", host, port));
+            auto remaining = content_length.value();
+            std::string chunk(chunk_size, '\0');
+            while (remaining > 0) {
+                const auto to_read = std::min(remaining, chunk.size());
+                co_await async_read(server_socket, buffer(chunk.data(), to_read), use_awaitable);
+                log(std::format("Read {} bytes of body from {}:{}", to_read, host, port));
 
-            co_await async_write(client_socket, buffer(body), use_awaitable);
-            log(std::format("Body forwarded to {}:{}", host, port));
+                co_await async_write(client_socket, buffer(chunk.data(), to_read), use_awaitable);
+                log(std::format("Forwarded {} bytes of body to {}:{}", to_read, host, port));
+                remaining -= to_read;
+            }
         } catch (const boost::system::system_error& e) {
             if (e.code() == boost::asio::error::eof)
                 log("Client closed connection gracefully");

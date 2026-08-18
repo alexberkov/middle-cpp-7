@@ -84,6 +84,14 @@ TEST(findHostPort, Simple) {
 
     EXPECT_EQ(host_without_port, "example.com");
     EXPECT_EQ(default_port, "80");
+
+    const auto [case_insensitive_host, other_port] = findHostPort(
+        "GET / HTTP/1.1\r\n"
+        "HoSt: example.com:8000\r\n\r\n"
+    );
+
+    EXPECT_EQ(case_insensitive_host, "example.com");
+    EXPECT_EQ(other_port, "8000");
 }
 
 TEST(findHostPort, NoHost) {
@@ -96,6 +104,28 @@ TEST(findHostPort, NoHost) {
     EXPECT_TRUE(port.empty());
 }
 
+TEST(findHostPort, InvalidPort) {
+    EXPECT_EQ(findHostPort(
+        "GET / HTTP/1.1\r\n"
+        "Host: example.com:-123\r\n\r\n"
+    ).second, "80");
+
+    EXPECT_EQ(findHostPort(
+        "GET / HTTP/1.1\r\n"
+        "Host: example.com:3.14\r\n\r\n"
+    ).second, "80");
+
+    EXPECT_EQ(findHostPort(
+        "GET / HTTP/1.1\r\n"
+        "Host: example.com:abcd\r\n\r\n"
+    ).second, "80");
+
+    EXPECT_EQ(findHostPort(
+        "GET / HTTP/1.1\r\n"
+        "Host: example.com:100500\r\n\r\n"
+    ).second, "80");
+}
+
 TEST(findContentLength, Simple) {
     const auto content_length = findContentLength(
         "HTTP/1.1 200 OK\r\n"
@@ -104,6 +134,28 @@ TEST(findContentLength, Simple) {
 
     ASSERT_TRUE(content_length.has_value());
     EXPECT_EQ(content_length.value(), 4096);
+}
+
+TEST(findContentLength, Invalid) {
+    EXPECT_FALSE(findContentLength(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Length: -123\r\n\r\n"
+    ).has_value());
+
+    EXPECT_FALSE(findContentLength(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Length: 3.14\r\n\r\n"
+    ).has_value());
+
+    EXPECT_FALSE(findContentLength(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Length: abcd\r\n\r\n"
+    ).has_value());
+
+    EXPECT_FALSE(findContentLength(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Length: 100500\r\n\r\n"
+    ).has_value());
 }
 
 TEST(findContentLength, NoContentLength) {
